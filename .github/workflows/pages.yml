@@ -42,8 +42,9 @@ jobs:
   build:
     name: Build the list of shame
     runs-on: ubuntu-latest
-    # Each crate's tree is looked up on crates.io, at most 10 requests a second.
-    timeout-minutes: 300
+    # Each crate's tree is read from the crates.io sparse index: 100 crates
+    # take a few minutes.
+    timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

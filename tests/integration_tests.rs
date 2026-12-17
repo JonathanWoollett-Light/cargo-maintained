@@ -50,7 +50,7 @@ fn fast_this() {
 
 /// Run with `cargo test -- --ignored`.
 #[test]
-#[ignore = "clones axum and looks up its ~600 dependencies on crates.io, which takes minutes"]
+#[ignore = "clones axum, which takes a while, and looks up its ~600 dependencies in the crates.io index"]
 fn axum() {
     const NAME: &str = "axum";
     let temp_dir = PathBuf::from(TEMP_DIR);

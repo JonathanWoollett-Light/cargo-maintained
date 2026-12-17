@@ -58,7 +58,7 @@ There are 64 offending crates.
 The offending crates are {"toml_write", "bumpalo", "tokio-native-tls", "io-uring", "tempfile", "rustls-pki-types", "tokio", "fastrand", "want", "web-time", "icu_locale_core", "displaydoc", "http", "tower", "tracing", "tower-service", "backtrace", "anstyle-wincon", "schannel", "indicatif", "anstream", "potential_utf", "winnow", "cargo_metadata", "writeable", "hashbrown", "security-framework", "cargo-util-schemas", "rustix", "zerotrie", "reqwest", "openssl-sys", "socket2", "mio", "serde-value", "clap", "icu_provider", "zerovec", "litemap", "icu_collections", "ordered-float", "portable-atomic", "serde-untagged", "native-tls", "object", "chrono", "hyper-util", "anstyle-parse", "yoke", "wasi", "unicode-xid", "anstyle-query", "icu_normalizer", "unicode-ident", "tinystr", "camino", "openssl", "futures-util", "ipnet", "tower-http", "futures", "zerovec-derive", "httparse", "base64"}
 ```
 
-It's quite slow mostly due to the bottleneck of the crates.io API.
+It reads crates from the [crates.io sparse index](https://doc.rust-lang.org/cargo/reference/registry-index.html#sparse-protocol), the files Cargo itself resolves dependencies from, many at a time. They're cached in `cargo-maintained/index` in your user cache folder (`$XDG_CACHE_HOME` or `~/.cache` on Linux, `~/Library/Caches` on macOS, `%LOCALAPPDATA%` on Windows) and checked for changes after 10 minutes, so a second run takes well under a second. Delete that folder to clear the cache.
 
 Running it on [axum](https://github.com/tokio-rs/axum) results in:
 

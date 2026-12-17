@@ -1,22 +1,20 @@
 #![forbid(unsafe_code)]
 #![warn(clippy::pedantic)]
 
+mod index;
+
 use cargo_metadata::{CargoOpt, MetadataCommand};
 use clap::Parser;
-use crates_io_api::SyncClient;
+use index::{Index, IndexDependency, IndexVersion};
 use indicatif::{ProgressBar, ProgressStyle};
 use semver::{Version, VersionReq};
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::time::Duration;
 
 /// Seconds in a day, to turn the gap between two publish times into days.
 const SECONDS_PER_DAY: i64 = 24 * 60 * 60;
-
-/// How many times a crates.io request is tried before giving up.
-const ATTEMPTS: u32 = 5;
 
 #[derive(Parser, Debug)]
 struct Args {
@@ -37,19 +35,54 @@ struct Args {
 /// A published, unyanked version of a crate.
 struct Release {
     version: Version,
-    /// When it was published, in seconds since the Unix epoch.
-    published: i64,
+    /// When it was published, in seconds since the Unix epoch, if the index
+    /// says.
+    published: Option<i64>,
 }
 
-/// What crates.io knows about a crate's versions.
+/// What the index says about a crate's versions.
 struct CrateVersions {
     /// Unyanked versions, oldest first.
     releases: Vec<Release>,
     /// The index into `releases` of the latest version.
     latest: usize,
+    /// The latest version's requirements.
+    latest_deps: Vec<IndexDependency>,
 }
 
 impl CrateVersions {
+    /// A crate's unyanked versions, or `None` if it has none we can use: no
+    /// release, and no pre-release either or `prerelease` is off.
+    fn from_index(versions: Vec<IndexVersion>, prerelease: bool) -> Option<Self> {
+        // Skip yanked versions and versions we can't parse.
+        let mut releases = versions
+            .into_iter()
+            .filter(|v| !v.yanked)
+            .filter_map(|v| {
+                let release = Release {
+                    version: Version::parse(&v.vers).ok()?,
+                    published: v.pubtime.as_deref().and_then(index::parse_pubtime),
+                };
+                Some((release, v.deps))
+            })
+            .collect::<Vec<_>>();
+        releases.sort_by(|(a, _), (b, _)| a.version.cmp(&b.version));
+
+        // The latest version that isn't a pre-release. If there isn't one, the
+        // latest pre-release, if `prerelease` is on.
+        let latest = releases
+            .iter()
+            .rposition(|(r, _)| r.version.pre.is_empty())
+            .or_else(|| (prerelease && !releases.is_empty()).then(|| releases.len() - 1))?;
+        let latest_deps = std::mem::take(&mut releases[latest].1);
+        let releases = releases.into_iter().map(|(r, _)| r).collect();
+        Some(Self {
+            releases,
+            latest,
+            latest_deps,
+        })
+    }
+
     fn latest(&self) -> &Release {
         &self.releases[self.latest]
     }
@@ -87,7 +120,8 @@ struct Outdated {
     latest: String,
     /// Releases of `dependency` after `current`, up to the latest.
     versions_behind: usize,
-    /// Days between publishing `current` and the latest.
+    /// Days between publishing `current` and the latest: 0 if the index
+    /// doesn't say when either was published.
     days_behind: i64,
 }
 
@@ -106,105 +140,77 @@ struct Report {
     outdated: Vec<Outdated>,
 }
 
-/// Runs a crates.io request, retrying with backoff when it fails.
-fn with_retries<T>(what: &str, mut request: impl FnMut() -> Result<T, crates_io_api::Error>) -> T {
-    let mut delay = Duration::from_secs(1);
-    for attempt in 1.. {
-        match request() {
-            Ok(value) => return value,
-            Err(err) if attempt < ATTEMPTS => {
-                eprintln!("{what} failed ({err}), retrying in {delay:?}");
-                std::thread::sleep(delay);
-                delay *= 4;
-            }
-            Err(err) => panic!("{what} failed {ATTEMPTS} times: {err}"),
-        }
-    }
-    unreachable!()
-}
-
-/// The crate's unyanked versions, or `None` if it has none we can use: no
-/// release, and no pre-release either or `prerelease` is off.
-fn get_versions(
-    client: &SyncClient,
-    package_name: &str,
+/// Fetches `names` from the index, as [`CrateVersions`].
+fn fetch(
+    index: &Index,
+    names: &[String],
     prerelease: bool,
-) -> Option<CrateVersions> {
-    let crate_response = with_retries(&format!("Getting crate {package_name}"), || {
-        client.get_crate(package_name)
-    });
-
-    // Skip yanked versions and versions we can't parse.
-    let mut releases = crate_response
-        .versions
-        .iter()
-        .filter(|v| !v.yanked)
-        .filter_map(|v| {
-            Some(Release {
-                version: Version::parse(&v.num).ok()?,
-                published: v.created_at.timestamp(),
-            })
+    pb: &ProgressBar,
+) -> HashMap<String, Option<CrateVersions>> {
+    pb.inc_length(names.len() as u64);
+    index
+        .get_many(names, || pb.inc(1))
+        .into_iter()
+        .map(|(name, versions)| {
+            let versions = versions.and_then(|v| CrateVersions::from_index(v, prerelease));
+            (name, versions)
         })
-        .collect::<Vec<_>>();
-    releases.sort_by(|a, b| a.version.cmp(&b.version));
-
-    // The latest version that isn't a pre-release. If there isn't one, the
-    // latest pre-release, if `prerelease` is on.
-    let latest = releases
-        .iter()
-        .rposition(|r| r.version.pre.is_empty())
-        .or_else(|| (prerelease && !releases.is_empty()).then(|| releases.len() - 1))?;
-    Some(CrateVersions { releases, latest })
+        .collect()
 }
 
 /// The requirements of the latest version of each crates.io package in
 /// `packages` that don't allow their dependency's latest version.
 fn find_outdated(
-    client: &SyncClient,
-    packages: Vec<cargo_metadata::Package>,
+    index: &Index,
+    packages: &[cargo_metadata::Package],
     prerelease: bool,
     pb: &ProgressBar,
 ) -> Vec<Outdated> {
-    // Crate -> its versions.
-    let mut versions_cache: HashMap<String, Option<CrateVersions>> = HashMap::new();
+    let names = packages
+        .iter()
+        .filter(|p| {
+            p.source
+                .as_ref()
+                .is_some_and(cargo_metadata::Source::is_crates_io)
+        })
+        .map(|p| p.name.to_string())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect::<Vec<_>>();
+
+    // The packages, then the crates their latest versions require that
+    // aren't among them.
+    let mut crates = fetch(index, &names, prerelease, pb);
+    let dependencies = crates
+        .values()
+        .flatten()
+        .flat_map(|c| &c.latest_deps)
+        .filter(|d| d.registry.is_none())
+        .map(|d| d.crate_name().to_owned())
+        .filter(|name| !crates.contains_key(name))
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect::<Vec<_>>();
+    crates.extend(fetch(index, &dependencies, prerelease, pb));
+
     // (Dependent, dependency, requirement) -> what it's missing. A crate can
     // list a dependency more than once (e.g. as a normal and a dev
     // dependency), which counts once.
     let mut outdated: BTreeMap<(String, String, String), Outdated> = BTreeMap::new();
-
-    for package in packages {
-        pb.inc(1);
-        let package_name = package.name.to_string();
-        let is_crates_io = package.source.is_some_and(|s| s.is_crates_io());
-        if !is_crates_io {
-            continue;
-        }
-        let package_latest = versions_cache
-            .entry(package_name.clone())
-            .or_insert_with(|| get_versions(client, &package_name, prerelease))
-            .as_ref()
-            .map(|v| v.latest().version.to_string());
-        let Some(package_latest) = package_latest else {
+    for name in &names {
+        let Some(Some(package)) = crates.get(name) else {
             continue;
         };
-
-        let deps = with_retries(
-            &format!("Getting dependencies of {package_name} {package_latest}"),
-            || client.crate_dependencies(&package_name, &package_latest),
-        );
-
-        for dep in deps {
+        for dep in package.latest_deps.iter().filter(|d| d.registry.is_none()) {
             let Ok(req) = VersionReq::parse(&dep.req) else {
                 continue;
             };
-            let key = (package_name.clone(), dep.crate_id.clone(), dep.req.clone());
+            let dependency_name = dep.crate_name();
+            let key = (name.clone(), dependency_name.to_owned(), dep.req.clone());
             if outdated.contains_key(&key) {
                 continue;
             }
-            let dependency = versions_cache
-                .entry(dep.crate_id.clone())
-                .or_insert_with(|| get_versions(client, &dep.crate_id, prerelease));
-            let Some(dependency) = dependency else {
+            let Some(Some(dependency)) = crates.get(dependency_name) else {
                 continue;
             };
             let latest = dependency.latest();
@@ -212,18 +218,20 @@ fn find_outdated(
                 continue;
             }
             let current = dependency.newest_matching(&req);
+            let days_behind = current
+                .and_then(|c| Some((latest.published? - c.published?) / SECONDS_PER_DAY))
+                .unwrap_or(0)
+                .max(0);
             outdated.insert(
                 key,
                 Outdated {
-                    dependent: package_name.clone(),
-                    dependency: dep.crate_id,
-                    requirement: dep.req,
+                    dependent: name.clone(),
+                    dependency: dependency_name.to_owned(),
+                    requirement: dep.req.clone(),
                     current: current.map(|c| c.version.to_string()),
                     latest: latest.version.to_string(),
                     versions_behind: dependency.releases_since(current.map(|c| &c.version)),
-                    days_behind: current
-                        .map_or(0, |c| (latest.published - c.published) / SECONDS_PER_DAY)
-                        .max(0),
+                    days_behind,
                 },
             );
         }
@@ -297,11 +305,7 @@ fn main() -> ExitCode {
     }
     let metadata = command.exec().expect("Failed to read cargo metadata");
 
-    let client = SyncClient::new(
-        "cargo-maintained (github.com/JonathanWoollett-Light/cargo-maintained)",
-        Duration::from_millis(100),
-    )
-    .expect("Failed to create crates.io client");
+    let index = Index::new(index::default_cache_dir());
 
     let style = ProgressStyle::with_template(
         "{bar} {pos}/{len} [{elapsed_precise} / {eta_precise}] {per_sec}",
@@ -310,12 +314,12 @@ fn main() -> ExitCode {
     let pb = if hidden {
         ProgressBar::hidden()
     } else {
-        ProgressBar::new(metadata.packages.len() as u64)
+        ProgressBar::new(0)
     }
     .with_style(style);
 
     let packages = metadata.packages.len();
-    let outdated = find_outdated(&client, metadata.packages, prerelease, &pb);
+    let outdated = find_outdated(&index, &metadata.packages, prerelease, &pb);
     pb.finish();
     let report = Report::new(packages, outdated);
 
@@ -344,14 +348,18 @@ mod tests {
             .zip(0..)
             .map(|(num, day)| Release {
                 version: Version::parse(num).unwrap(),
-                published: day * SECONDS_PER_DAY,
+                published: Some(day * SECONDS_PER_DAY),
             })
             .collect::<Vec<_>>();
         let latest = releases
             .iter()
             .position(|r| r.version.to_string() == latest)
             .unwrap();
-        CrateVersions { releases, latest }
+        CrateVersions {
+            releases,
+            latest,
+            latest_deps: Vec::new(),
+        }
     }
 
     #[test]

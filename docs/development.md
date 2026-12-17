@@ -15,7 +15,7 @@ The tools install with `cargo install --locked cargo-deny cargo-machete zizmor`,
 `cargo test` runs:
 
 - The unit tests in `src/main.rs`, for how far behind a requirement is counted.
-- `tests/integration_tests.rs`, which runs the binary on a new crate (up to date) and on this one (not up to date). These look up every dependency on crates.io, so they need the network and take a few minutes. `axum`, which runs it on a clone of [axum](https://github.com/tokio-rs/axum), takes longer and is `#[ignore]`d: run it with `cargo test -- --ignored`.
+- `tests/integration_tests.rs`, which runs the binary on a new crate (up to date) and on this one (not up to date). These look up every dependency in the crates.io sparse index, so they need the network; they take seconds, and less with the index cache (`src/index.rs`) warm. `axum`, which runs it on a clone of [axum](https://github.com/tokio-rs/axum), takes longer and is `#[ignore]`d: run it with `cargo test -- --ignored`.
 - `tests/docs.rs`, whose `readme_usage_is_up_to_date` fails when the README's usage section isn't what `cargo-maintained --help` prints. After changing an option or its help, regenerate it and commit it:
 
   ```bash
@@ -26,7 +26,7 @@ The tools install with `cargo install --locked cargo-deny cargo-machete zizmor`,
 
 ## The list of shame
 
-`site/index.html` is the GitHub Pages site, which shows `site/data.json`. `scripts/shame.py` writes that: it runs `cargo-maintained --json` on a throwaway crate depending on each of the most downloaded crates. `.github/workflows/pages.yml` runs it every week, and on pushes to master that change the site, the script or the tool, and deploys `site/` (it needs **Settings → Pages → Source: GitHub Actions**, once). To build it locally (100 crates take around half an hour):
+`site/index.html` is the GitHub Pages site, which shows `site/data.json`. `scripts/shame.py` writes that: it runs `cargo-maintained --json` on a throwaway crate depending on each of the most downloaded crates. `.github/workflows/pages.yml` runs it every week, and on pushes to master that change the site, the script or the tool, and deploys `site/` (it needs **Settings → Pages → Source: GitHub Actions**, once). To build it locally (100 crates take about two minutes):
 
 ```bash
 cargo build --release

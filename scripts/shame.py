@@ -30,7 +30,7 @@ API = "https://crates.io/api/v1"
 # cargo-maintained exits 0 when everything is up to date and 1 when something
 # isn't: both mean it ran.
 RAN = (0, 1)
-# A per-crate limit: the largest trees take a few minutes.
+# A per-crate limit, far above the seconds the largest trees take.
 TIMEOUT_SECONDS = 30 * 60
 # A crate that fails (usually crates.io refusing requests for a while) is
 # tried again after these pauses.
