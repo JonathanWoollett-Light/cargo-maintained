@@ -1,0 +1,84 @@
+name: dependabot-regenerate
+
+# Dependabot updates Cargo.toml and Cargo.lock but runs nothing, so when a new
+# dependency changes what cargo-maintained prints (a clap that lays out --help
+# differently, say), the README's usage falls behind. ci.yml's `cargo test`
+# then fails and the pull request never auto-merges. This regenerates it, as
+# `CARGO_MAINTAINED_BLESS=1 cargo test --test docs` does
+# (docs/development.md), and pushes the result to the pull request, which runs
+# the checks again.
+#
+# The push uses the repository's GitHub App token: one made with GITHUB_TOKEN
+# would start no checks. Dependabot stops rebasing a pull request once it has
+# someone else's commit; comment `@dependabot recreate` to start it afresh.
+
+on:
+  pull_request
+
+permissions: {}
+
+# Rust comes from rustup, which the runners have. As dtolnay/rust-toolchain did:
+# coloured cargo output, no incremental builds (each run starts from scratch),
+# and rustup may copy a file it can't move across filesystems.
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_TERM_COLOR: always
+  RUSTUP_PERMIT_COPY_RENAME: 1
+
+# A new push to a pull request cancels the run for its previous push.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  regenerate:
+    name: Regenerate the README's usage
+    runs-on: ubuntu-latest
+    # As in dependabot-auto-merge.yml: who opened the pull request, from a
+    # branch of this repository.
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]'
+      && github.repository == github.event.pull_request.head.repo.full_name
+    steps:
+      - name: Get a GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
+
+      # The branch rather than the merge commit, to push to it.
+      - name: Checkout the pull request's branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          persist-credentials: false
+
+      # The toolchain, components and profile in rust-toolchain.toml.
+      - name: Install Rust
+        run: rustup toolchain install --no-self-update
+
+      - name: Regenerate the README's usage
+        run: cargo test --locked --test docs
+        env:
+          CARGO_MAINTAINED_BLESS: 1
+
+      # Committed as the App's bot user.
+      - name: Push it if it changed
+        run: |
+          if git diff --quiet -- README.md; then
+            echo "The README's usage is up to date"
+            exit 0
+          fi
+          git diff --stat -- README.md
+          bot="${APP_SLUG}[bot]"
+          id=$(gh api "/users/${bot}" --jq .id)
+          git add README.md
+          git -c user.name="$bot" -c user.email="${id}+${bot}@users.noreply.github.com" \
+            commit --message "chore: regenerate the README's usage"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${HEAD_REF}"
+        env:
+          APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}

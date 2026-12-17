@@ -1,58 +1,131 @@
-name: Release-plz
+name: release-plz
 
+# After ci.yml passes for a push to master, on the commit it checked, so
+# nothing is published from a commit CI failed: publishes a release if the
+# push merged the release pull request and cargo-deny passes in full, then
+# opens or updates the release pull request (version bump and CHANGELOG.md)
+# and turns on its auto-merge, so GitHub merges it once the checks the master
+# ruleset requires pass, and the push that makes runs this again to publish it. Nothing is opened when no published file changed (see
+# exclude in Cargo.toml), or only in docs, ci, test or style commits (see
+# release_commits in release-plz.toml).
+#
+# The release pull request is pushed and merged with the repository's GitHub
+# App token (secrets BOT_CLIENT_ID and BOT_PRIVATE_KEY), not GITHUB_TOKEN:
+# GitHub starts no workflows for what GITHUB_TOKEN does, so with it the pull
+# request would get no checks and could never merge, and its merge wouldn't run
+# this workflow to publish.
+
+# workflow_run, which zizmor's dangerous-triggers flags (zizmor.yml): it runs
+# with this workflow's permissions and secrets whatever triggered it. The job
+# runs only for ci.yml's push runs on master in this repository, so only on
+# commits already on master, never a pull request's.
 on:
-  push:
+  workflow_run:
+    workflows:
+      - ci
+    types:
+      - completed
     branches:
       - master
 
-jobs:
-  release-plz-release:
-    name: Release-plz release
-    runs-on: ubuntu-latest
-    if: ${{ github.repository_owner == 'JonathanWoollett-Light' }}
-    permissions:
-      contents: write
-      id-token: write
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          token: ${{ secrets.RELEASE_PLZ_TOKEN }}
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-      - name: Authenticate with crates.io
-        uses: rust-lang/crates-io-auth-action@v1
-        id: auth
-      - name: Run release-plz
-        uses: release-plz/action@v0.5
-        with:
-          command: release
-        env:
-          GITHUB_TOKEN: ${{ secrets.RELEASE_PLZ_TOKEN }}
-          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+permissions: {}
 
-  release-plz-pr:
-    name: Release-plz PR
+# Rust comes from rustup, which the runners have. As dtolnay/rust-toolchain did:
+# coloured cargo output, no incremental builds (each run starts from scratch),
+# and rustup may copy a file it can't move across filesystems.
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_TERM_COLOR: always
+  RUSTUP_PERMIT_COPY_RENAME: 1
+
+jobs:
+  release-plz:
+    name: Release-plz
     runs-on: ubuntu-latest
-    if: ${{ github.repository_owner == 'JonathanWoollett-Light' }}
-    permissions:
-      pull-requests: write
-      contents: write
+    if: >-
+      github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.head_repository.full_name == github.repository
     concurrency:
       group: release-plz-${{ github.ref }}
       cancel-in-progress: false
+    # The release pull request is handled with the GitHub App token.
+    permissions:
+      contents: write # create the release tag and GitHub release
+      id-token: write # crates.io trusted publishing (OIDC)
     steps:
+      # The commit CI checked, which a later push may have followed.
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
-          token: ${{ secrets.RELEASE_PLZ_TOKEN }}
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-      - name: Run release-plz
-        uses: release-plz/action@v0.5
+          persist-credentials: false
+
+      # On its branch, as checking out a SHA leaves none: release-plz opens
+      # the release pull request from the checked-out branch.
+      - name: Put the commit on its branch
+        run: git switch --force-create "$BRANCH"
+        env:
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+
+      # The toolchain, components and profile in rust-toolchain.toml. CI has
+      # checked, linted and tested this commit.
+      - name: Install Rust
+        run: rustup toolchain install --no-self-update
+
+      # In full: CI's Dependencies job lets through errors a change didn't
+      # add, such as a dependency yanked since. Then nothing is published
+      # until Dependabot's daily update fixes it; the version stays
+      # unpublished, so the first push to pass publishes it. The release pull
+      # request waits for this too (ci.yml's CI job).
+      - name: cargo deny check
+        id: deny
+        continue-on-error: true
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+
+      - name: Hold back the release
+        if: steps.deny.outcome == 'failure'
+        run: echo "::warning::cargo deny check fails, so no release is published until it passes"
+
+      # Runs first: publishes to crates.io, tags the commit and creates a GitHub
+      # release if the release PR was just merged.
+      - name: release-plz release
+        if: steps.deny.outcome == 'success'
+        uses: release-plz/action@9e6a522cd311cdbedafbbb111a9aa82d2f97f90b # v0.5.149
+        with:
+          command: release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # No CARGO_REGISTRY_TOKEN needed — crates.io trusted publishing
+          # exchanges the OIDC token (id-token: write above) automatically.
+
+      - name: Get a GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      # Runs second: opens or updates a release PR with changelog and
+      # version bump whenever new commits land on master.
+      - name: release-plz release-pr
+        id: release-pr
+        uses: release-plz/action@9e6a522cd311cdbedafbbb111a9aa82d2f97f90b # v0.5.149
         with:
           command: release-pr
         env:
-          GITHUB_TOKEN: ${{ secrets.RELEASE_PLZ_TOKEN }}
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+
+      # Rebase: the only merge method the master ruleset allows. To hold a
+      # release back, turn auto-merge off on the pull request; the next push to
+      # master turns it on again.
+      - name: Enable auto-merge on the release PR
+        if: steps.release-pr.outputs.prs_created == 'true'
+        run: gh pr merge --auto --rebase "$PR_URL"
+        env:
+          PR_URL: ${{ fromJson(steps.release-pr.outputs.pr || '{}').html_url }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+

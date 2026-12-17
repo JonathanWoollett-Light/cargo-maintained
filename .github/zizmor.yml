@@ -1,0 +1,13 @@
+rules:
+  # release-plz.yml runs on ci.yml's workflow_run, so it publishes only
+  # commits CI passed. Its job runs only for push runs on master in this
+  # repository, never for a pull request's code (see the comment there).
+  dangerous-triggers:
+    ignore:
+      - release-plz.yml
+
+  # dependabot.yml's cargo updates wait a day, not a week: while cargo-deny
+  # fails, releases wait for Dependabot's fix (see the comment there).
+  dependabot-cooldown:
+    config:
+      days: 1
