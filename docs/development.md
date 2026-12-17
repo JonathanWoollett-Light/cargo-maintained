@@ -5,7 +5,7 @@
 `.github/workflows/ci.yml` runs these jobs on every pull request and every push to master. Each runs locally too:
 
 - **CI:** `cargo fmt --check`, `cargo check --all-targets`, `cargo clippy --all-targets -- --deny warnings`, `RUSTDOCFLAGS='--deny warnings' cargo doc --no-deps --document-private-items` and `cargo test`. `src/main.rs` forbids `unsafe` code and turns on `clippy::pedantic`. CI uses the Rust in `rust-toolchain.toml`, which rustup also uses in this folder. Each Rust release can add lints, so a new one arrives as its own Dependabot pull request, where they're fixed.
-- **MSRV build:** the binary builds with the `rust-version` in `Cargo.toml`: `cargo +1.86 build --locked`.
+- **MSRV build:** the binary builds with the `rust-version` in `Cargo.toml`: `cargo +1.88 build --locked`.
 - **Dependencies:** `cargo deny check` checks for known vulnerabilities, licences, duplicate or wildcard versions and where crates come from, as set in `deny.toml`, and `cargo machete` for unused dependencies. `audit.yml` also checks for new advisories every week.
 - **Workflows:** `actionlint` and `zizmor .` check the workflows and `dependabot.yml`. Actions are pinned to commit SHAs, which Dependabot updates. The exception is actionlint's own Docker image in `ci.yml`, pinned by digest: update it by hand with a newer tag's digest from Docker Hub.
 - **Markdown:** `npx markdownlint-cli2`, with the rules and files in `.markdownlint-cli2.yaml`.
