@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1](https://github.com/JonathanWoollett-Light/cargo-maintained/compare/v0.3.0...v0.3.1) - 2026-12-17
+
+### Added
+
+- publish the list of shame
+- report how far behind each requirement is, add --json and --manifest-path
+
+### Other
+
+- fix typos in the README
+- check, release and update dependencies as hearty does
+- check the README's usage against --help, skip the axum test by default
+- forbid unsafe code and lint with clippy::pedantic
+- *(deps)* update Cargo.lock
+- *(deps)* bump slab from 0.4.10 to 0.4.11 in the cargo group
+- *(deps)* bump crates_io_api from 0.11.0 to 0.12.0
+- *(deps)* bump clap from 4.5.41 to 4.5.43
+
 ## [0.3.0](https://github.com/JonathanWoollett-Light/cargo-maintained/compare/v0.2.1...v0.3.0) - 2025-07-12
 
 ### Added
