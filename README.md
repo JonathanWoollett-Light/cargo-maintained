@@ -31,7 +31,7 @@ cargo install cargo-maintained
 ## Usage
 
 ```text
-Usage: cargo-maintained.exe [OPTIONS]
+Usage: cargo-maintained [OPTIONS]
 
 Options:
       --prerelease  Whether to include pre-release versions in the check

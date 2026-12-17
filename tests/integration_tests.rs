@@ -48,7 +48,9 @@ fn fast_this() {
     assert!(!exe.status.success());
 }
 
+/// Run with `cargo test -- --ignored`.
 #[test]
+#[ignore = "clones axum and looks up its ~600 dependencies on crates.io, which takes minutes"]
 fn axum() {
     const NAME: &str = "axum";
     let temp_dir = PathBuf::from(TEMP_DIR);
