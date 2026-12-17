@@ -24,9 +24,19 @@ The tools install with `cargo install --locked cargo-deny cargo-machete zizmor`,
 
   A dependency update can change `--help` too, so for Dependabot's pull requests `.github/workflows/dependabot-regenerate.yml` does this and pushes the result.
 
+## The list of shame
+
+`site/index.html` is the GitHub Pages site, which shows `site/data.json`. `scripts/shame.py` writes that: it runs `cargo-maintained --json` on a throwaway crate depending on each of the most downloaded crates. `.github/workflows/pages.yml` runs it every week, and on pushes to master that change the site, the script or the tool, and deploys `site/` (it needs **Settings → Pages → Source: GitHub Actions**, once). To build it locally (100 crates take around half an hour):
+
+```bash
+cargo build --release
+python3 scripts/shame.py --top 100   # --resume skips crates already in site/data.json
+python3 -m http.server -d site       # then open http://localhost:8000
+```
+
 ## Releasing
 
-Releases are automatic. Each push to master that passes CI runs `.github/workflows/release-plz.yml` on the commit CI checked, so nothing is published from a commit CI failed. If a file of the published crate has changed since the last release (`exclude` in `Cargo.toml` leaves out `docs/`, `scripts/`, `.github/` and `rust-toolchain.toml`) in a commit that isn't `docs`, `ci`, `test` or `style` (`release_commits` in `release-plz.toml`), release-plz opens or updates a release pull request, which bumps the version and adds the new commits to `CHANGELOG.md`, and turns on its auto-merge. When the pull request's checks pass, GitHub merges it, and the workflow publishes the release to crates.io (by trusted publishing), tags it and creates a GitHub release. To hold a release back, turn off auto-merge on its pull request.
+Releases are automatic. Each push to master that passes CI runs `.github/workflows/release-plz.yml` on the commit CI checked, so nothing is published from a commit CI failed. If a file of the published crate has changed since the last release (`exclude` in `Cargo.toml` leaves out `docs/`, `scripts/`, `site/`, `.github/` and `rust-toolchain.toml`) in a commit that isn't `docs`, `ci`, `test` or `style` (`release_commits` in `release-plz.toml`), release-plz opens or updates a release pull request, which bumps the version and adds the new commits to `CHANGELOG.md`, and turns on its auto-merge. When the pull request's checks pass, GitHub merges it, and the workflow publishes the release to crates.io (by trusted publishing), tags it and creates a GitHub release. To hold a release back, turn off auto-merge on its pull request.
 
 cargo-deny's advisories and yanks can fail a commit that passed when it was pushed, as they're published without any change here. So the Dependencies job fails only on errors a change adds (`scripts/deny_diff.py`, against the pull request's base or the commit before the push), and other pull requests keep merging while one is open. Releases wait for it instead: on the release pull request the CI job runs `cargo deny check` in full, and release-plz.yml runs it again before publishing, publishing nothing while it fails. Dependabot's next daily update usually fixes it; then the release pull request passes and merges, or, if it merged already, the next push to master publishes the waiting version.
 

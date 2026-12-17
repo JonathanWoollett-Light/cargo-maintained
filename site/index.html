@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The list of shame · cargo-maintained</title>
+<meta name="description" content="The most downloaded crates on crates.io, ranked by how far their dependency trees lag behind the latest releases. Made with cargo-maintained.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📦</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Mono&family=Fira+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  /* The look of crates.io: cream page, green header, yellow call to action,
+     Fira Sans. */
+  :root {
+    --main-bg: #f9f7ec;
+    --main-bg-dark: #edebdd;
+    --header-bg: #3b6837;
+    --header-bg-dark: #2f5530;
+    --header-text: #ffffff;
+    --card-bg: #ffffff;
+    --text: #383838;
+    --text-muted: #6b6b6b;
+    --link: #3b6837;
+    --link-hover: #24421f;
+    --yellow: #ffc832;
+    --yellow-hover: #f5b400;
+    --border: #e1ded0;
+    --bar: #5b9a55;
+    --bar-track: #eeece0;
+    --code-bg: #f1efe2;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .06), 0 2px 6px rgba(0, 0, 0, .04);
+    --radius: 6px;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --main-bg: #1d1e1c;
+      --main-bg-dark: #252624;
+      --header-bg: #2c4a29;
+      --header-bg-dark: #213a1f;
+      --card-bg: #282927;
+      --text: #e6e4da;
+      --text-muted: #a5a399;
+      --link: #9fd196;
+      --link-hover: #c4e6be;
+      --border: #3a3b38;
+      --bar: #7fbf77;
+      --bar-track: #353633;
+      --code-bg: #323330;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .4);
+      color-scheme: dark;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html { font-size: 16px; }
+  body {
+    margin: 0;
+    font-family: "Fira Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--main-bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  a { color: var(--link); text-decoration: none; }
+  a:hover { color: var(--link-hover); text-decoration: underline; }
+  code, pre, .mono { font-family: "Fira Mono", ui-monospace, monospace; }
+  .container { max-width: 1100px; margin: 0 auto; padding: 0 20px; }
+
+  /* Header */
+  header.top { background: var(--header-bg); color: var(--header-text); }
+  .nav { display: flex; align-items: center; gap: 24px; height: 64px; }
+  .brand { display: flex; align-items: center; gap: 10px; color: var(--header-text); font-size: 1.35rem; font-weight: 500; }
+  .brand:hover { color: var(--header-text); text-decoration: none; }
+  .brand .logo { font-size: 1.6rem; line-height: 1; }
+  .search { flex: 1; max-width: 460px; }
+  .search input {
+    width: 100%; padding: 9px 14px; border: 0; border-radius: 999px;
+    font: inherit; font-size: .95rem; background: #fff; color: #383838;
+  }
+  .search input:focus { outline: 3px solid var(--yellow); }
+  .nav-links { margin-left: auto; display: flex; gap: 20px; }
+  .nav-links a { color: var(--header-text); font-weight: 500; }
+
+  /* Hero */
+  .hero { background: var(--header-bg); color: var(--header-text); padding: 32px 0 56px; text-align: center; }
+  .hero h1 { margin: 0 0 8px; font-size: 2.6rem; font-weight: 500; letter-spacing: -.01em; }
+  .hero p { margin: 0 auto 24px; max-width: 680px; font-size: 1.15rem; opacity: .92; }
+  .hero-actions { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  .install {
+    display: inline-flex; align-items: center; gap: 12px; background: var(--header-bg-dark);
+    border-radius: var(--radius); padding: 10px 10px 10px 18px; font-size: 1rem;
+  }
+  .install code { color: #fff; }
+  .install code::before { content: "$ "; opacity: .6; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px; border: 0; cursor: pointer;
+    background: var(--yellow); color: #222; font: inherit; font-weight: 500;
+    border-radius: var(--radius); padding: 10px 18px;
+  }
+  .btn:hover { background: var(--yellow-hover); color: #222; text-decoration: none; }
+  .btn.small { padding: 4px 12px; font-size: .9rem; }
+
+  /* Stat tiles, as on the crates.io front page */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: -32px; }
+  .stat { background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px 20px; }
+  .stat .value { font-size: 1.9rem; font-weight: 500; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .stat .label { color: var(--text-muted); font-size: .9rem; }
+
+  /* Sections */
+  main { padding-bottom: 48px; }
+  h2 { font-size: 1.5rem; font-weight: 500; margin: 40px 0 6px; }
+  .lede { color: var(--text-muted); margin: 0 0 16px; }
+  .card { background: var(--card-bg); border-radius: var(--radius); box-shadow: var(--shadow); }
+
+  /* The table */
+  .table-wrap { overflow-x: auto; }
+  table.shame { width: 100%; border-collapse: collapse; font-size: .95rem; }
+  .shame th {
+    text-align: left; font-weight: 500; color: var(--text-muted); font-size: .85rem;
+    padding: 12px 14px; border-bottom: 1px solid var(--border); white-space: nowrap;
+    user-select: none;
+  }
+  .shame th.num, .shame td.num { text-align: right; }
+  .shame th[data-key] { cursor: pointer; }
+  .shame th[data-key]:hover { color: var(--text); }
+  .shame th .arrow { display: inline-block; width: 1em; color: var(--link); }
+  .shame td { padding: 12px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  .shame tr.row { cursor: pointer; }
+  .shame tr.row:hover td { background: var(--main-bg); }
+  .shame tr.row.open td { background: var(--main-bg); border-bottom-color: transparent; }
+  .shame td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .place { color: var(--text-muted); font-variant-numeric: tabular-nums; width: 3em; }
+  .crate-name { font-weight: 500; font-size: 1.05rem; }
+  .version { color: var(--text-muted); font-size: .85rem; margin-left: 6px; }
+  .desc { color: var(--text-muted); font-size: .85rem; margin-top: 2px; max-width: 420px; }
+  .sub { color: var(--text-muted); font-size: .8rem; }
+  .clean { color: var(--link); font-weight: 500; }
+
+  /* Inline magnitude bars: one hue, anchored at the left, rounded data end. */
+  .bar-cell { min-width: 170px; }
+  .bar-line { display: flex; align-items: center; gap: 10px; justify-content: flex-end; }
+  .bar { flex: 1; height: 8px; background: var(--bar-track); border-radius: 4px; overflow: hidden; min-width: 60px; }
+  .bar > span { display: block; height: 100%; background: var(--bar); border-radius: 0 4px 4px 0; }
+
+  /* Expanded detail */
+  tr.detail td { padding: 0 14px 16px; background: var(--main-bg); }
+  .detail-inner { background: var(--card-bg); border-radius: var(--radius); border: 1px solid var(--border); overflow-x: auto; }
+  table.reqs { width: 100%; border-collapse: collapse; font-size: .85rem; }
+  .shame .reqs th { text-align: left; font-weight: 500; color: var(--text-muted); padding: 8px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  .shame .reqs td { padding: 6px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  .shame .reqs tr:last-child td { border-bottom: 0; }
+  .reqs .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .reqs .old { color: #b4472a; }
+  .reqs .new { color: var(--link); }
+  @media (prefers-color-scheme: dark) { .reqs .old { color: #f0907a; } }
+  .empty-detail { padding: 14px; color: var(--text-muted); }
+
+  .notice { padding: 24px; text-align: center; color: var(--text-muted); }
+  .errors { margin-top: 12px; color: var(--text-muted); font-size: .85rem; }
+
+  /* How / why */
+  .explain { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .explain .card { padding: 20px 24px; }
+  .explain h3 { margin: 0 0 8px; font-size: 1.1rem; font-weight: 500; }
+  .explain p, .explain li { color: var(--text); font-size: .95rem; }
+  .explain ul { padding-left: 20px; margin: 8px 0 0; }
+  pre.sample {
+    background: var(--code-bg); border-radius: var(--radius); padding: 14px 16px; overflow-x: auto;
+    font-size: .8rem; line-height: 1.55; margin: 12px 0 0;
+  }
+
+  footer { background: var(--header-bg); color: var(--header-text); padding: 24px 0; font-size: .9rem; }
+  footer a { color: var(--header-text); text-decoration: underline; }
+  footer .container { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  footer .muted { opacity: .8; }
+
+  @media (max-width: 800px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .explain { grid-template-columns: 1fr; }
+    .nav-links { display: none; }
+    .hero h1 { font-size: 2rem; }
+    .desc { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="container nav">
+    <a class="brand" href="#"><span class="logo" aria-hidden="true">📦</span>cargo-maintained</a>
+    <div class="search">
+      <input id="filter" type="search" placeholder="Filter crates…" aria-label="Filter crates" autocomplete="off">
+    </div>
+    <nav class="nav-links">
+      <a href="#how">How it works</a>
+      <a href="https://crates.io/crates/cargo-maintained">crates.io</a>
+      <a href="https://github.com/JonathanWoollett-Light/cargo-maintained">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="container">
+    <h1>The list of shame</h1>
+    <p>The most downloaded crates on crates.io, ranked by how far their dependency trees are from the latest releases. Find out where your own crate stands.</p>
+    <div class="hero-actions">
+      <div class="install">
+        <code id="install-cmd">cargo install cargo-maintained</code>
+        <button class="btn small" id="copy" type="button">Copy</button>
+      </div>
+      <a class="btn" href="https://github.com/JonathanWoollett-Light/cargo-maintained">View on GitHub</a>
+    </div>
+  </div>
+</section>
+
+<main class="container">
+  <div class="stats" id="stats" aria-live="polite">
+    <div class="stat"><div class="value" id="s-crates">–</div><div class="label">top crates checked</div></div>
+    <div class="stat"><div class="value" id="s-shamed">–</div><div class="label">with an outdated dependency</div></div>
+    <div class="stat"><div class="value" id="s-versions">–</div><div class="label">versions behind, in total</div></div>
+    <div class="stat"><div class="value" id="s-years">–</div><div class="label">years behind, in total</div></div>
+  </div>
+
+  <h2>Rankings</h2>
+  <p class="lede" id="lede">Loading…</p>
+  <div class="card table-wrap">
+    <table class="shame" id="table">
+      <thead>
+        <tr>
+          <th class="place">#</th>
+          <th data-key="name">Crate <span class="arrow"></span></th>
+          <th class="num" data-key="rank" title="Position by all-time downloads on crates.io">Downloads <span class="arrow"></span></th>
+          <th class="num" data-key="outdated_crates" title="Distinct crates in the dependency tree that some requirement holds back from their latest version">Outdated crates <span class="arrow"></span></th>
+          <th class="num" data-key="versions_behind" title="Releases between the version each outdated requirement allows and the latest, summed">Versions behind <span class="arrow"></span></th>
+          <th class="num" data-key="days_behind" title="Days between the version each outdated requirement allows and the latest, summed">Days behind <span class="arrow"></span></th>
+          <th class="num" data-key="direct" title="Outdated requirements in the crate's own Cargo.toml">Its own <span class="arrow"></span></th>
+        </tr>
+      </thead>
+      <tbody id="rows"><tr><td colspan="7" class="notice">Loading results…</td></tr></tbody>
+    </table>
+  </div>
+  <div class="errors" id="errors"></div>
+
+  <h2 id="how">How it works</h2>
+  <p class="lede">Every number above comes from running <code>cargo-maintained</code> on a crate that depends on each top crate's latest version.</p>
+  <div class="explain">
+    <div class="card">
+      <h3>What's measured</h3>
+      <p>For every crate in the dependency tree, <code>cargo-maintained</code> reads the requirements of its latest release, dev and optional dependencies included, and flags each one that rules out the dependency's latest version.</p>
+      <ul>
+        <li><strong>Outdated crates</strong>: distinct dependencies held back by at least one requirement.</li>
+        <li><strong>Versions behind</strong>: releases between the newest version a requirement allows and the latest, summed over every outdated requirement.</li>
+        <li><strong>Days behind</strong>: the time between publishing those two versions, summed the same way.</li>
+        <li><strong>Its own</strong>: outdated requirements in the crate's own <code>Cargo.toml</code>, rather than its dependencies'.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Why it matters</h3>
+      <p>Many crates only patch their latest release. If you, or anything you depend on, stays on an older one, fixes never reach you. And when the ecosystem doesn't move together, you end up compiling two versions of the same crate, or a breaking release stops your build.</p>
+      <p><code>cargo outdated</code> tells you when to run <code>cargo update</code>. <code>cargo-maintained</code> tells you when a <code>Cargo.toml</code>, yours or a dependency's, needs updating, so you can open that issue upstream.</p>
+    </div>
+    <div class="card" style="grid-column: 1 / -1">
+      <h3>Check your own crate</h3>
+      <p>Run it in any crate or workspace. Add <code>--json</code> for a machine-readable report.</p>
+<pre class="sample">$ cargo install cargo-maintained
+$ cargo maintained
+Some of the 10 dependencies are not up to date.
+There are 2 offending crates.
+The offending crates are {"hyper-util", "tokio"}
+They hold back 6 crates, by 12 versions and 2823 days in total:
+  hyper-util requires pretty_env_logger ^0.5 (0.5.0), 1 versions and 1285 days behind 0.6.0
+  tokio requires rand ^0.9 (0.9.5), 6 versions and 150 days behind 0.10.5
+  …</pre>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="container">
+    <span>Made with <a href="https://github.com/JonathanWoollett-Light/cargo-maintained">cargo-maintained</a><span id="foot-version"></span>. Not affiliated with crates.io or the Rust Foundation.</span>
+    <span class="muted" id="generated"></span>
+  </div>
+</footer>
+
+<script>
+(() => {
+  "use strict";
+
+  const fmt = new Intl.NumberFormat("en");
+  const fmt1 = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
+  const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
+  const $ = (id) => document.getElementById(id);
+  const years = (days) => { const y = fmt1.format(days / 365.25); return `${y} ${y === "1" ? "yr" : "yrs"}`; };
+
+  // Crate data comes from crates.io: build elements, never parse it as HTML.
+  function el(tag, attrs = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(attrs)) {
+      if (key === "class") node.className = value;
+      else if (key === "text") node.textContent = value;
+      else node.setAttribute(key, value);
+    }
+    for (const child of children) {
+      if (child != null) node.append(child);
+    }
+    return node;
+  }
+  const crateLink = (name, cls) =>
+    el("a", { href: `https://crates.io/crates/${encodeURIComponent(name)}`, class: cls || "", text: name, target: "_blank", rel: "noopener" });
+
+  let crates = [];
+  let sortKey = "days_behind";
+  let sortDesc = true;
+  const open = new Set();
+  const linked = decodeURIComponent(location.hash.slice(1));
+  if (linked) open.add(linked);
+
+  // Ascending by default for the name and the downloads position; the rest
+  // read best from the worst down.
+  const ascendingFirst = new Set(["name", "rank"]);
+
+  function compare(a, b) {
+    let x = a[sortKey], y = b[sortKey];
+    let order = typeof x === "string" ? x.localeCompare(y) : x - y;
+    if (sortDesc) order = -order;
+    // Ties: the worse crate first, then by downloads.
+    return order || (b.days_behind - a.days_behind) || (b.versions_behind - a.versions_behind) || (a.rank - b.rank);
+  }
+
+  function barCell(value, max, label, sub) {
+    const pct = max > 0 ? Math.max(value > 0 ? 2 : 0, (value / max) * 100) : 0;
+    return el("td", { class: "num bar-cell", title: label },
+      el("div", { class: "bar-line" },
+        el("div", { class: "bar", "aria-hidden": "true" }, el("span", { style: `width:${pct}%` })),
+        el("span", { text: fmt.format(value) })),
+      sub ? el("div", { class: "sub", text: sub }) : null);
+  }
+
+  function detailRow(c) {
+    const inner = el("div", { class: "detail-inner" });
+    if (!c.outdated.length) {
+      inner.append(el("div", { class: "empty-detail", text: `All ${c.packages} crates in ${c.name}'s tree allow the latest version of every dependency. 🎉` }));
+    } else {
+      const body = el("tbody");
+      for (const o of c.outdated) {
+        body.append(el("tr", {},
+          el("td", {}, crateLink(o.dependent)),
+          el("td", {}, crateLink(o.dependency)),
+          el("td", { class: "mono", text: o.requirement }),
+          el("td", { class: "mono old", text: o.current ?? "none published" }),
+          el("td", { class: "mono new", text: o.latest }),
+          el("td", { class: "num", text: fmt.format(o.versions_behind) }),
+          el("td", { class: "num", text: fmt.format(o.days_behind) })));
+      }
+      inner.append(el("table", { class: "reqs" },
+        el("thead", {}, el("tr", {},
+          el("th", { text: "Crate" }), el("th", { text: "requires" }), el("th", { text: "as" }),
+          el("th", { text: "so gets" }), el("th", { text: "not" }),
+          el("th", { class: "num", text: "Versions" }), el("th", { class: "num", text: "Days" }))),
+        body));
+    }
+    return el("tr", { class: "detail" }, el("td", { colspan: "7" }, inner));
+  }
+
+  function render() {
+    const query = $("filter").value.trim().toLowerCase();
+    const shown = crates
+      .filter((c) => !query || c.name.toLowerCase().includes(query) || c.description.toLowerCase().includes(query))
+      .sort(compare);
+    const maxOf = (key) => Math.max(0, ...crates.map((c) => c[key]));
+    const max = { outdated_crates: maxOf("outdated_crates"), versions_behind: maxOf("versions_behind"), days_behind: maxOf("days_behind") };
+
+    const rows = $("rows");
+    rows.replaceChildren();
+    if (!shown.length) {
+      rows.append(el("tr", {}, el("td", { colspan: "7", class: "notice", text: query ? `No crate matches “${query}”.` : "No results yet." })));
+    }
+    shown.forEach((c, i) => {
+      const isOpen = open.has(c.name);
+      const nameCell = el("td", {},
+        el("div", {}, crateLink(c.name, "crate-name"), el("span", { class: "version mono", text: `v${c.version}` })),
+        c.description ? el("div", { class: "desc", text: c.description }) : null);
+      const row = el("tr", { id: c.name, class: `row${isOpen ? " open" : ""}`, tabindex: "0", "aria-expanded": String(isOpen), title: "Show the outdated requirements" },
+        el("td", { class: "place", text: String(i + 1) }),
+        nameCell,
+        el("td", { class: "num" }, el("div", { text: `#${c.rank}` }), el("div", { class: "sub", text: compact.format(c.downloads) })),
+        c.outdated_crates === 0
+          ? el("td", { class: "num clean", text: "0 ✓", title: "Every requirement in the tree allows the latest version" })
+          : barCell(c.outdated_crates, max.outdated_crates, `${c.outdated_crates} crates held back by ${c.outdated_requirements} requirements, across ${c.offending_crates} crates in a tree of ${c.packages}`),
+        barCell(c.versions_behind, max.versions_behind, `${fmt.format(c.versions_behind)} versions behind over ${c.outdated_requirements} outdated requirements`),
+        barCell(c.days_behind, max.days_behind, `${fmt.format(c.days_behind)} days (${fmt1.format(c.days_behind / 365.25)} years) behind`, c.days_behind ? years(c.days_behind) : null),
+        el("td", { class: "num", text: fmt.format(c.direct) }));
+      const toggle = (event) => {
+        if (event.target.closest("a")) return;
+        if (isOpen) open.delete(c.name); else open.add(c.name);
+        history.replaceState(null, "", isOpen ? location.pathname : `#${encodeURIComponent(c.name)}`);
+        render();
+      };
+      row.addEventListener("click", toggle);
+      row.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(e); } });
+      rows.append(row);
+      if (isOpen) rows.append(detailRow(c));
+    });
+
+    document.querySelectorAll(".shame th[data-key]").forEach((th) => {
+      const active = th.dataset.key === sortKey;
+      th.querySelector(".arrow").textContent = active ? (sortDesc ? "↓" : "↑") : "";
+      th.setAttribute("aria-sort", active ? (sortDesc ? "descending" : "ascending") : "none");
+    });
+  }
+
+  document.querySelectorAll(".shame th[data-key]").forEach((th) => {
+    th.addEventListener("click", () => {
+      const key = th.dataset.key;
+      if (key === sortKey) sortDesc = !sortDesc;
+      else { sortKey = key; sortDesc = !ascendingFirst.has(key); }
+      render();
+    });
+  });
+  $("filter").addEventListener("input", render);
+
+  $("copy").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText($("install-cmd").textContent);
+      $("copy").textContent = "Copied!";
+    } catch {
+      $("copy").textContent = "Select it";
+    }
+    setTimeout(() => { $("copy").textContent = "Copy"; }, 1500);
+  });
+
+  function load(data) {
+    crates = data.crates;
+    const shamed = crates.filter((c) => c.outdated_crates > 0).length;
+    const versions = crates.reduce((s, c) => s + c.versions_behind, 0);
+    const days = crates.reduce((s, c) => s + c.days_behind, 0);
+    $("s-crates").textContent = fmt.format(crates.length);
+    $("s-shamed").textContent = fmt.format(shamed);
+    $("s-versions").textContent = fmt.format(versions);
+    $("s-years").textContent = fmt.format(Math.round(days / 365.25));
+    $("lede").textContent = `The top ${data.top} crates by all-time downloads, worst first. ${shamed} of ${crates.length} have a dependency tree that holds something back. Click a crate to see what.`;
+    if (data.tool_version) $("foot-version").textContent = ` v${data.tool_version}`;
+    if (data.generated) {
+      const when = new Date(data.generated);
+      $("generated").textContent = `Last updated ${when.toLocaleDateString("en", { year: "numeric", month: "long", day: "numeric" })}`;
+    }
+    if (data.errors && data.errors.length) {
+      $("errors").replaceChildren(`Couldn't check: `, ...data.errors.flatMap((e, i) => [i ? ", " : "", crateLink(e.name)]), ".");
+    }
+    render();
+    if (linked && $(linked)) $(linked).scrollIntoView({ block: "center" });
+  }
+
+  fetch("data.json", { cache: "no-cache" })
+    .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+    .then(load)
+    .catch((error) => {
+      $("lede").textContent = "";
+      $("rows").replaceChildren(el("tr", {}, el("td", { colspan: "7", class: "notice",
+        text: `Couldn't load data.json (${error.message}). Generate it with scripts/shame.py and serve this folder over HTTP, e.g. python3 -m http.server -d site.` })));
+    });
+})();
+</script>
+</body>
+</html>

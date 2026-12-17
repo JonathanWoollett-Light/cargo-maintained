@@ -1,3 +1,6 @@
 /target
 
 .claude/
+
+# Written by scripts/shame.py; the pages workflow generates it fresh.
+/site/data.json

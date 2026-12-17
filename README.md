@@ -43,6 +43,10 @@ Options:
 
 For each requirement that holds a dependency back it reports the version the requirement allows, how many releases that is behind the latest and how many days older it is, and their totals. `--json` prints the same as JSON, for scripts.
 
+## The list of shame
+
+[The list of shame](https://jonathanwoollett-light.github.io/cargo-maintained/) ranks the most downloaded crates on crates.io by how far their dependency trees are behind, as `cargo-maintained` reports them. It's rebuilt every week by `.github/workflows/pages.yml`, which runs [`scripts/shame.py`](scripts/shame.py).
+
 ## Examples
 
 Running it on this crate results in:

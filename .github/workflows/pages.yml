@@ -1,0 +1,85 @@
+name: pages
+
+# Builds the list of shame (site/index.html) with fresh results: runs
+# cargo-maintained on the most downloaded crates (scripts/shame.py writes
+# site/data.json) and deploys site/ to GitHub Pages. Weekly, on a push to
+# master that changes the site, the script or the tool, and by hand.
+#
+# Needs, once: Settings → Pages → Source: GitHub Actions.
+
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  push:
+    branches:
+      - master
+    paths:
+      - site/**
+      - scripts/shame.py
+      - src/**
+      - Cargo.lock
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+    inputs:
+      top:
+        description: How many of the most downloaded crates to check
+        default: "100"
+
+permissions:
+  contents: read
+
+# One build at a time; a new one waits rather than cancelling a long run.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+env:
+  CARGO_INCREMENTAL: 0
+  CARGO_TERM_COLOR: always
+  RUSTUP_PERMIT_COPY_RENAME: 1
+
+jobs:
+  build:
+    name: Build the list of shame
+    runs-on: ubuntu-latest
+    # Each crate's tree is looked up on crates.io, at most 10 requests a second.
+    timeout-minutes: 300
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust
+        run: rustup toolchain install --no-self-update
+
+      - name: Build cargo-maintained
+        run: cargo build --release --locked
+
+      - name: Run cargo-maintained on the top crates
+        run: python3 scripts/shame.py --top "$TOP"
+        env:
+          TOP: ${{ github.event.inputs.top || '100' }}
+
+      - name: Configure Pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      - name: Upload site
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

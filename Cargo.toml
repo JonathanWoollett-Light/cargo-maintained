@@ -26,11 +26,11 @@ keywords = [
 repository = "https://github.com/JonathanWoollett-Light/cargo-maintained"
 readme = "README.md"
 # Read on GitHub, not needed to build or test: the development guide, the
-# scripts and the CI files. release-plz releases when the published files
-# change, so a Dependabot bump of an action or the toolchain shouldn't make a
-# release, and rust-toolchain.toml would make `cargo install cargo-maintained`
-# fetch that Rust.
-exclude = ["docs/", "scripts/", ".github/", "rust-toolchain.toml"]
+# scripts, the list of shame's site and the CI files. release-plz releases
+# when the published files change, so a Dependabot bump of an action or the
+# toolchain shouldn't make a release, and rust-toolchain.toml would make
+# `cargo install cargo-maintained` fetch that Rust.
+exclude = ["docs/", "scripts/", "site/", ".github/", "rust-toolchain.toml"]
 
 [dependencies]
 cargo_metadata = "0.21.0"
