@@ -1,6 +1,9 @@
 # cargo-maintained
 
 [![Crates.io](https://img.shields.io/crates/v/cargo-maintained)](https://crates.io/crates/cargo-maintained)
+[![Deps.rs Crate Dependencies (latest)](https://img.shields.io/deps-rs/cargo-maintained/latest)](https://crates.io/crates/cargo-maintained/dependencies)
+[![Crates.io Size](https://img.shields.io/crates/size/cargo-maintained)](https://crates.io/crates/cargo-maintained)
+[![Website](https://img.shields.io/website?url=https%3A%2F%2Fjonathanwoollett-light.github.io%2Fcargo-maintained%2F)](https://jonathanwoollett-light.github.io/cargo-maintained/)
 
 A tool to check crates are up to date.
 
