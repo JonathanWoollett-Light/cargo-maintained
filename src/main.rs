@@ -1,3 +1,6 @@
+#![forbid(unsafe_code)]
+#![warn(clippy::pedantic)]
+
 use cargo_metadata::{CargoOpt, MetadataCommand};
 use clap::Parser;
 use crates_io_api::SyncClient;
@@ -73,7 +76,7 @@ fn main() -> ExitCode {
 
     // Iterate over all the packages used.
     let number_of_packages = metadata.packages.len();
-    for package in metadata.packages.into_iter() {
+    for package in metadata.packages {
         let package_name = package.name.to_string();
         let is_crates_io = package.source.is_some_and(|s| s.is_crates_io());
         if !is_crates_io {
@@ -97,7 +100,7 @@ fn main() -> ExitCode {
                 .entry(dep.crate_id.clone())
                 .and_modify(|opt| {
                     if let Some((_, pulls)) = opt {
-                        pulls.insert(package_name.to_string(), req.clone());
+                        pulls.insert(package_name.clone(), req.clone());
                     }
                 })
                 .or_insert_with(|| {
@@ -129,10 +132,10 @@ fn main() -> ExitCode {
     }
 
     if all_latest {
-        println!("All of the {number_of_packages} dependencies are up to date.",);
+        println!("All of the {number_of_packages} dependencies are up to date.");
         ExitCode::SUCCESS
     } else {
-        println!("Some of the {number_of_packages} dependencies are not up to date.",);
+        println!("Some of the {number_of_packages} dependencies are not up to date.");
         println!("There are {} offending crates.", villains.len());
         println!("The offending crates are {villains:?}");
         ExitCode::FAILURE
