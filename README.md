@@ -18,9 +18,9 @@ This tool tells you when version requirements are preventing using the latest ve
 
 ## Why would I use this?
 
-Becuase a large number of Rust crates only patch their latest release so if you (or any of your dependencies) stop using their latest release you are insecure.
+Because a large number of Rust crates only patch their latest release so if you (or any of your dependencies) stop using their latest release you are insecure.
 
-Becuase a large number of Rust crates release breaking changes capable of breaking your compilation if the whole eco-system doesn't update (see issues with crate compilation breaking as a result of `rand` `2.*.*`).
+Because a large number of Rust crates release breaking changes capable of breaking your compilation if the whole eco-system doesn't update (see issues with crate compilation breaking as a result of `rand` `2.*.*`).
 
 ## Installation
 
