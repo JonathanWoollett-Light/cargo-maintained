@@ -34,10 +34,14 @@ cargo install cargo-maintained
 Usage: cargo-maintained [OPTIONS]
 
 Options:
-      --prerelease  Whether to include pre-release versions in the check
-      --hidden      Whether to hide the progress bar
-  -h, --help        Print help
+      --prerelease            Whether to include pre-release versions in the check
+      --hidden                Whether to hide the progress bar
+      --json                  Print the report as JSON
+      --manifest-path <PATH>  Path to the Cargo.toml of the crate or workspace to check
+  -h, --help                  Print help
 ```
+
+For each requirement that holds a dependency back it reports the version the requirement allows, how many releases that is behind the latest and how many days older it is, and their totals. `--json` prints the same as JSON, for scripts.
 
 ## Examples
 

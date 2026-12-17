@@ -112,6 +112,8 @@ dependencies = [
  "crates_io_api",
  "indicatif",
  "semver",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
