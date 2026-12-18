@@ -51,7 +51,7 @@ Options:
   -h, --help                   Print help
 ```
 
-By default it prints the dependency graph, like `cargo tree`. Each node is a package at the version Cargo resolved, so a crate resolved at two versions appears twice. Each edge is a requirement, and it's red when it doesn't allow the dependency's latest version. Here the red edges come from the tree Cargo resolved, while `--simple` and `--json` check the requirements of each crate's latest version. A package whose dependencies were already drawn is marked `(*)`.
+Run it as `cargo maintained` or `cargo-maintained`, in the folder of a crate or workspace or with `--manifest-path`. By default it prints the dependency graph, like `cargo tree`. Each node is a package at the version Cargo resolved, so a crate resolved at two versions appears twice. Each edge is a requirement, and it's red when it doesn't allow the dependency's latest version. Here the red edges come from the tree Cargo resolved, while `--simple` and `--json` check the requirements of each crate's latest version. A package whose dependencies were already drawn is marked `(*)`.
 
 Only the edges that hold a dependency back, or lead to one that does, are drawn. `⋮ (n more)` stands for the dependencies skipped between them, and `…` after a package for all of its dependencies. `--full` draws every edge. With `--split`, though, a dependency that doesn't lead to one held back still ends in `…`, so the graphs stay to the point.
 
@@ -71,7 +71,7 @@ All of `cargo-maintained --top-down` on this crate, unsplit (open it to see it f
 
 These images are drawn from the output by [`scripts/readme_output.py`](scripts/readme_output.py).
 
-`--simple` prints only the crates with a requirement that holds a dependency back, separated by spaces on one line, and nothing else: no progress bar, so it seems to hang until it's done, and nothing at all when every dependency is up to date. It's made for scripts, e.g. `for crate in $(cargo-maintained --simple); do …; done`. `--json` prints the whole report as JSON: for each requirement that holds a dependency back, the version it allows, how many releases that is behind the latest and how many days older it is, and their totals.
+`--simple` prints only the crates with a requirement that holds a dependency back, separated by spaces on one line, and nothing else: no progress bar, so it seems to hang until it's done, and nothing at all when every dependency is up to date. It's made for scripts, e.g. `for crate in $(cargo maintained --simple); do …; done`. `--json` prints the whole report as JSON: for each requirement that holds a dependency back, the version it allows, how many releases that is behind the latest and how many days older it is, and their totals.
 
 ## The list of shame
 

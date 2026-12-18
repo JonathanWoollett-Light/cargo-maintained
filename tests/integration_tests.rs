@@ -196,6 +196,25 @@ fn fast_top_down() {
 }
 
 /// `--simple` and `--json` don't go together, or with the graph's options.
+/// Run as `cargo maintained`, cargo runs `cargo-maintained maintained`,
+/// which works as `cargo-maintained` does.
+#[test]
+fn fast_cargo_subcommand() {
+    let run = |args: &[&str]| {
+        let exe = Command::new(BIN)
+            .current_dir(MAN_DIR)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            exe.status.code().is_some_and(|code| code < 2),
+            "{args:?}: {exe:?}"
+        );
+        exe.stdout
+    };
+    assert_eq!(run(&["maintained", "--simple"]), run(&["--simple"]));
+}
+
 #[test]
 fn fast_tree_flags() {
     for args in [

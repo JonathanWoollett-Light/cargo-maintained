@@ -291,6 +291,21 @@ impl Report {
     }
 }
 
+/// The arguments without the `maintained` that cargo adds when run as
+/// `cargo maintained`, which runs `cargo-maintained maintained ...`. Run as
+/// `cargo-maintained`, they're as given: this takes no positional arguments,
+/// so a first argument of `maintained` can only be cargo's.
+fn args(
+    args: impl IntoIterator<Item = std::ffi::OsString>,
+) -> impl Iterator<Item = std::ffi::OsString> {
+    let mut args = args.into_iter().peekable();
+    let binary = args.next();
+    if args.peek().is_some_and(|arg| arg == "maintained") {
+        args.next();
+    }
+    binary.into_iter().chain(args)
+}
+
 // TODO Add ability to specify strictness (e.g. latest major, or latest major-minor or latest major-minor-patch etc.)
 fn main() -> ExitCode {
     let Args {
@@ -303,7 +318,7 @@ fn main() -> ExitCode {
         full,
         line_length,
         manifest_path,
-    } = Args::parse();
+    } = Args::parse_from(args(std::env::args_os()));
 
     // Get metadata for current crate/workspace
     let mut command = MetadataCommand::new();
@@ -351,6 +366,27 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The arguments [`args`] gives for these.
+    fn parsed(given: &[&str]) -> Vec<String> {
+        args(given.iter().map(std::ffi::OsString::from))
+            .map(|arg| arg.into_string().unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn drops_the_subcommand_cargo_adds() {
+        let bin = "cargo-maintained";
+        assert_eq!(parsed(&[bin, "maintained", "--simple"]), [bin, "--simple"]);
+        assert_eq!(parsed(&[bin, "maintained"]), [bin]);
+        assert_eq!(parsed(&[bin, "--simple"]), [bin, "--simple"]);
+        assert_eq!(parsed(&[bin]), [bin]);
+        // Only the first: a second is an argument, for clap to refuse.
+        assert_eq!(
+            parsed(&[bin, "maintained", "maintained"]),
+            [bin, "maintained"]
+        );
+    }
 
     /// Versions published a day apart, in this order, none a pre-release
     /// unless its number says so.
