@@ -4,6 +4,14 @@
 config:
   # Prose isn't wrapped at a fixed width: one paragraph per line.
   MD013: false
+  # The README's images are HTML: <picture> picks the light or dark one, as
+  # Markdown can't, and <a> makes one a link.
+  MD033:
+    allowed_elements:
+      - a
+      - img
+      - picture
+      - source
 
 # Every Markdown file, less CHANGELOG.md, which release-plz writes, and what
 # .gitignore leaves out (target/).
