@@ -2,11 +2,11 @@ name: dependabot-auto-merge
 
 # Turns on auto-merge for Dependabot's pull requests: GitHub merges each once
 # the checks the master ruleset requires pass. The push to master then runs
-# release-plz.yml, which opens a release pull request for the update.
+# ci.yml, whose release jobs open a release pull request for the update.
 #
 # The token comes from the repository's GitHub App, not GITHUB_TOKEN: GitHub
 # makes the merge as whoever turned auto-merge on, and a push made with
-# GITHUB_TOKEN starts no workflows, so release-plz.yml would never run. A run
+# GITHUB_TOKEN starts no workflows, so ci.yml would never run on master. A run
 # that Dependabot triggers sees only Dependabot secrets, so BOT_CLIENT_ID and
 # BOT_PRIVATE_KEY are Dependabot secrets as well as Actions secrets.
 

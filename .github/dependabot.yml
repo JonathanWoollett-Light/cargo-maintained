@@ -3,11 +3,11 @@ updates:
   - package-ecosystem: cargo
     directory: /
     # Daily, with a day's cooldown: while cargo-deny fails on a crate yanked
-    # or with an advisory since, releases wait (release-plz.yml), so the fix
+    # or with an advisory since, releases wait (ci.yml's publish job), so the fix
     # should arrive within a day or two of being published. The cooldown
     # still skips releases yanked within their first day; these are merged
-    # automatically (dependabot-auto-merge.yml), after which release-plz.yml
-    # releases them.
+    # automatically (dependabot-auto-merge.yml), after which ci.yml's release
+    # jobs release them.
     schedule:
       interval: daily
     cooldown:

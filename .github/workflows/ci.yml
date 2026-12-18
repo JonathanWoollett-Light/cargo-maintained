@@ -2,6 +2,7 @@ name: ci
 
 # Every check a change must pass, in parallel jobs so a failure says which kind
 # of check failed. docs/development.md lists the commands to run them locally.
+# On pushes to master, the release jobs at the end run once they all pass.
 
 on:
   pull_request:
@@ -175,3 +176,137 @@ jobs:
       # Which files and rules: .markdownlint-cli2.yaml.
       - name: markdownlint
         uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
+
+  # Releases: on pushes to master only, once every check above has passed, so
+  # nothing is published from a commit CI failed. publish publishes a release
+  # if the push merged the release pull request and cargo-deny passes in full;
+  # release-pr then opens or updates the release pull request (version bump
+  # and CHANGELOG.md) and turns on its auto-merge, so GitHub merges it once the
+  # checks the master ruleset requires pass, and the push that makes runs
+  # publish again. Nothing is opened when no published file changed (see
+  # exclude in Cargo.toml), or only in docs, ci, test or style commits (see
+  # release_commits in release-plz.toml).
+  #
+  # Here rather than in a workflow of their own: that would need a
+  # workflow_run trigger to run after this one, which crates.io's trusted
+  # publishing refuses.
+  publish:
+    name: Publish
+    needs:
+      - ci
+      - msrv
+      - dependencies
+      - workflows
+      - markdown
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    # crates.io's trusted publisher for cargo-maintained is this workflow in this
+    # environment, which only master can use (the repository's settings), so
+    # no other job or branch can publish.
+    environment: release
+    concurrency:
+      group: release-${{ github.ref }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write # crates.io trusted publishing (OIDC)
+    outputs:
+      releases_created: ${{ steps.release.outputs.releases_created }}
+      releases: ${{ steps.release.outputs.releases }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install Rust
+        run: rustup toolchain install --no-self-update
+
+      # In full: the Dependencies job lets through errors a change didn't add,
+      # such as a dependency yanked since. Then nothing is published until
+      # Dependabot's daily update fixes it; the version stays unpublished, so
+      # the first push to pass publishes it. The release pull request waits for
+      # this too (the CI job).
+      - name: cargo deny check
+        id: deny
+        continue-on-error: true
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+
+      - name: Hold back the release
+        if: steps.deny.outcome == 'failure'
+        run: echo "::warning::cargo deny check fails, so no release is published until it passes"
+
+      # For the tag: GitHub refuses GITHUB_TOKEN, which can't have the
+      # workflows permission, a tag on a commit that changes a workflow.
+      - name: Get a GitHub App token
+        id: app-token
+        if: steps.deny.outcome == 'success'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-workflows: write
+
+      # Publishes to crates.io, then tags the commit and creates a GitHub
+      # release, if the release pull request was just merged. No
+      # CARGO_REGISTRY_TOKEN: crates.io's trusted publishing exchanges the
+      # OIDC token (id-token: write above).
+      - name: release-plz release
+        id: release
+        if: steps.deny.outcome == 'success'
+        uses: release-plz/action@9e6a522cd311cdbedafbbb111a9aa82d2f97f90b # v0.5.149
+        with:
+          command: release
+        env:
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+
+  # With the repository's GitHub App token (secrets BOT_CLIENT_ID and
+  # BOT_PRIVATE_KEY), not GITHUB_TOKEN: GitHub starts no workflows for what
+  # GITHUB_TOKEN does, so with it the pull request would get no checks and
+  # could never merge, and its merge wouldn't run this workflow to publish.
+  release-pr:
+    name: Release pull request
+    needs: publish
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release-pr-${{ github.ref }}
+      cancel-in-progress: false
+    permissions: {}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install Rust
+        run: rustup toolchain install --no-self-update
+
+      - name: Get a GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: release-plz release-pr
+        id: release-pr
+        uses: release-plz/action@9e6a522cd311cdbedafbbb111a9aa82d2f97f90b # v0.5.149
+        with:
+          command: release-pr
+        env:
+          GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}
+
+      # Rebase: the only merge method the master ruleset allows. To hold a
+      # release back, turn auto-merge off on the pull request; the next push to
+      # master turns it on again.
+      - name: Enable auto-merge on the release PR
+        if: steps.release-pr.outputs.prs_created == 'true'
+        run: gh pr merge --auto --rebase "$PR_URL"
+        env:
+          PR_URL: ${{ fromJson(steps.release-pr.outputs.pr || '{}').html_url }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
