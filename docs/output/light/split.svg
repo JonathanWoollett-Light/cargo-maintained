@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="586" height="169" viewBox="0 0 586 169">
+<rect x="0.5" y="0.5" width="585" height="168" rx="6" fill="#F6F8FA" stroke="#D1D9E0"/>
+<path d="M20.2 35.6V45.4M20.2 45.4V55.2M20.2 45.4H24.4M24.4 45.4H28.6M28.6 45.4H32.8M32.8 45.4H37.0M37.0 45.4H41.2M20.2 74.8V84.6M20.2 84.6V94.4M20.2 84.6H24.4M24.4 84.6H28.6M28.6 84.6H32.8M32.8 84.6H37.0M37.0 84.6H41.2M20.2 94.4V104.2M20.2 104.2V114.0M20.2 104.2H24.4M24.4 104.2H28.6M28.6 104.2H32.8M32.8 104.2H37.0M37.0 104.2H41.2M20.2 114.0V123.8M20.2 123.8H24.4M24.4 123.8H28.6M28.6 123.8H32.8M32.8 123.8H37.0M37.0 123.8H41.2" stroke="#8C959F" stroke-width="1.2" fill="none" stroke-linecap="square"/>
+<path d="M20.2 55.2V65.0M20.2 65.0V74.8M20.2 65.0H24.4M24.4 65.0H28.6M28.6 65.0H32.8M32.8 65.0H37.0M37.0 65.0H41.2" stroke="#CF222E" stroke-width="1.2" fill="none" stroke-linecap="square"/>
+<g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, &#x27;DejaVu Sans Mono&#x27;, &#x27;Liberation Mono&#x27;, monospace" font-size="14" fill="#1F2328">
+<text y="30.7"><tspan x="16.0 24.4 32.8" font-weight="bold">[1]</tspan><tspan x="49.6 58.0 66.4 74.8 83.2 91.6 100.0 108.4 116.8 125.2 133.6 142.0 150.4 158.8 167.2 175.6">cargo-maintained</tspan><tspan x="192.4 200.8 209.2 217.6 226.0 234.4">v0.3.1</tspan></text>
+<text y="50.3"><tspan x="49.6" fill="#8C959F">⋮</tspan><tspan x="66.4 74.8" fill="#8C959F">(2</tspan><tspan x="91.6 100.0 108.4 116.8 125.2" fill="#8C959F">more)</tspan></text>
+<text y="69.9"><tspan x="49.6 58.0 66.4 74.8 83.2 91.6 100.0 108.4 116.8 125.2 133.6 142.0 150.4 158.8" fill="#CF222E" font-weight="bold">cargo_metadata</tspan><tspan x="175.6 184.0 192.4 200.8 209.2 217.6 226.0" fill="#CF222E" font-weight="bold">v0.21.0</tspan><tspan x="242.8 251.2 259.6 268.0 276.4 284.8 293.2 301.6 310.0" fill="#CF222E" font-weight="bold">(requires</tspan><tspan x="326.8 335.2 343.6 352.0 360.4 368.8 377.2 385.6" fill="#CF222E" font-weight="bold">^0.21.0,</tspan><tspan x="402.4 410.8 419.2 427.6 436.0 444.4" fill="#CF222E" font-weight="bold">latest</tspan><tspan x="461.2 469.6 478.0 486.4 494.8 503.2 511.6" fill="#CF222E" font-weight="bold">0.23.1)</tspan><tspan x="528.4" font-weight="bold">→</tspan><tspan x="545.2 553.6 562.0" font-weight="bold">[2]</tspan></text>
+<text y="89.5"><tspan x="49.6" fill="#8C959F">⋮</tspan><tspan x="66.4 74.8" fill="#8C959F">(2</tspan><tspan x="91.6 100.0 108.4 116.8 125.2" fill="#8C959F">more)</tspan></text>
+<text y="109.1"><tspan x="49.6 58.0 66.4 74.8 83.2 91.6 100.0">reqwest</tspan><tspan x="116.8 125.2 133.6 142.0 150.4 158.8 167.2">v0.13.5</tspan><tspan x="184.0" font-weight="bold">→</tspan><tspan x="200.8 209.2 217.6" font-weight="bold">[3]</tspan></text>
+<text y="128.7"><tspan x="49.6" fill="#8C959F">⋮</tspan><tspan x="66.4 74.8" fill="#8C959F">(3</tspan><tspan x="91.6 100.0 108.4 116.8 125.2" fill="#8C959F">more)</tspan></text>
+<text y="148.3"><tspan x="16.0" fill="#8C959F">…</tspan></text>
+</g>
+</svg>

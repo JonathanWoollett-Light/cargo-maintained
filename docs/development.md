@@ -41,6 +41,15 @@ curl -so site/data.json https://jonathanwoollett-light.github.io/cargo-maintaine
 python3 scripts/hero.py
 ```
 
+## The README's output
+
+The README shows examples of the output, in colour, as SVG images in `docs/output/light` and `docs/output/dark`, since GitHub strips colours from text. `scripts/readme_output.py` draws them from this crate's output. To redraw them after the output changes:
+
+```bash
+cargo build --release
+python3 scripts/readme_output.py
+```
+
 ## Releasing
 
 Releases are automatic. Each push to master that passes CI runs `.github/workflows/release-plz.yml` on the commit CI checked, so nothing is published from a commit CI failed. If a file of the published crate has changed since the last release (`exclude` in `Cargo.toml` leaves out `docs/`, `scripts/`, `site/`, `.github/` and `rust-toolchain.toml`) in a commit that isn't `docs`, `ci`, `test` or `style` (`release_commits` in `release-plz.toml`), release-plz opens or updates a release pull request, which bumps the version and adds the new commits to `CHANGELOG.md`, and turns on its auto-merge. When the pull request's checks pass, GitHub merges it, and the workflow publishes the release to crates.io (by trusted publishing), tags it and creates a GitHub release. To hold a release back, turn off auto-merge on its pull request.

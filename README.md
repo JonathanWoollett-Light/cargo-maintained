@@ -55,70 +55,21 @@ By default it prints the dependency graph, like `cargo tree`. Each node is a pac
 
 Only the edges that hold a dependency back, or lead to one that does, are drawn. `⋮ (n more)` stands for the dependencies skipped between them, and `…` after a package for all of its dependencies. `--full` draws every edge. With `--split`, though, a dependency that doesn't lead to one held back still ends in `…`, so the graphs stay to the point.
 
-```text
-cargo-maintained v0.3.1
-├── ⋮ (2 more)
-├── cargo_metadata v0.21.0 (requires ^0.21.0, latest 0.23.1)
-│   ├── ⋮ (1 more)
-│   ├── cargo-platform v0.2.0 (requires ^0.2.0, latest 0.3.3) …
-│   ├── cargo-util-schemas v0.8.2 (requires ^0.8.1, latest 0.15.0)
-│   │   ├── ⋮ (3 more)
-│   │   ├── serde-value v0.7.0
-│   │   │   ├── ordered-float v2.10.1 (requires ^2.0.0, latest 5.5.1) …
-│   │   │   └── ⋮ (1 more)
-│   │   ├── ⋮ (1 more)
-│   │   ├── toml v0.8.23 (requires ^0.8.20, latest 1.2.3+spec-1.1.0)
-│   │   │   ├── ⋮ (1 more)
-│   │   │   ├── serde_spanned v0.6.9 (requires ^0.6.9, latest 1.1.3) …
-│   │   │   ├── toml_datetime v0.6.11 (requires ^0.6.11, latest 1.1.3+spec-1.1.0) …
-│   │   │   └── toml_edit v0.22.27 (requires ^0.22.27, latest 0.25.22+spec-1.1.0)
-…
-```
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JonathanWoollett-Light/cargo-maintained/HEAD/docs/output/dark/tree.svg"><img alt="The dependency graph of cargo-maintained, with the requirements that hold a dependency back, and the dependencies they hold back, in red, and the rest skipped" src="https://raw.githubusercontent.com/JonathanWoollett-Light/cargo-maintained/HEAD/docs/output/light/tree.svg"></picture>
 
 Large graphs are easier to read with `--split`, which splits them until each fits in `--line-length` columns, 120 by default. The crate's graph then shows only its direct dependencies, and each of them gets a numbered graph of its own. A package that more than one of those graphs reaches gets a graph too. Each package's dependencies are drawn in one graph only, and the other graphs link to it (`→ [n]`). Each graph lists the graphs that link to it (`← [n]`). A graph with nothing to draw isn't printed.
 
-```text
-[1] cargo-maintained v0.3.1
-├── ⋮ (2 more)
-├── cargo_metadata v0.21.0 (requires ^0.21.0, latest 0.23.1) → [2]
-├── ⋮ (2 more)
-├── reqwest v0.13.5 → [3]
-└── ⋮ (3 more)
-…
-```
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JonathanWoollett-Light/cargo-maintained/HEAD/docs/output/dark/split.svg"><img alt="cargo-maintained's own graph with --split: its direct dependencies on the way to a requirement that holds one back, each linking to a graph of its own" src="https://raw.githubusercontent.com/JonathanWoollett-Light/cargo-maintained/HEAD/docs/output/light/split.svg"></picture>
 
 `--top-down` draws each graph as a tree diagram instead, its root at the top. Each package is drawn in full once, where it's closest to the root, and labelled, e.g. `(a)`. Everywhere else it's a link to that label, `→(a)`, or with `--split`, to another graph, `→[n]`. A red edge has the requirement and the latest version under the dependency. Three or more dependencies that have none of their own drawn are stacked in one column. Here `…` stands for skipped dependencies between drawn ones, and `⋮` under a package for all of its dependencies. A graph wider than `--line-length` gets a warning on stderr. With `--split`, graphs are split until they fit.
 
-```text
-[2] ← [1]
-        cargo_metadata
-            v0.21.0
-┌──────────────┴──────────────┐
-│                             │
-├ ⋮                  cargo-util-schemas
-├ cargo-platform v0.2.0 …  v0.8.2
-│ ^0.2.0 < 0.3.3       ^0.8.1 < 0.15.0
-└ ⋮          ┌─────────┬──────┴─────────────────┐
-             │         │                        │
-             └ ⋮  serde-value                 toml
-                    v0.7.0                   v0.8.23
-                   ┌───┴────┐            ^0.8.20 < 1.2.3
-                   │        │  ┌────────────────┴────────────────┐
-             ordered-float  …  │                                 │
-                v2.10.1        ├ ⋮                           toml_edit
-            ^2.0.0 < 5.5.1     ├ serde_spanned v0.6.9 (a) …  v0.22.27
-                   ⋮           │ ^0.6.9 < 1.1.3         ^0.22.27 < 0.25.22
-                               └ toml_datetime v0.6.11 (b) …     │
-                                 ^0.6.11 < 1.1.3                 │
-                                                                 ├ ⋮
-                                                                 ├ serde_spanned →(a)
-                                                                 │ ^0.6.9 < 1.1.3
-                                                                 ├ toml_datetime →(b)
-                                                                 │ ^0.6.11 < 1.1.3
-                                                                 ├ ⋮
-                                                                 └ winnow v0.7.15 …
-                                                                   ^0.7.10 < 1.0.5
-```
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JonathanWoollett-Light/cargo-maintained/HEAD/docs/output/dark/top-down.svg"><img alt="cargo_metadata's graph with --top-down --split: a tree diagram, cargo_metadata at the top, with the requirements that hold a dependency back in red under the dependencies" src="https://raw.githubusercontent.com/JonathanWoollett-Light/cargo-maintained/HEAD/docs/output/light/top-down.svg"></picture>
+
+All of `cargo-maintained --top-down` on this crate, unsplit (open it to see it full size):
+
+<a href="https://raw.githubusercontent.com/JonathanWoollett-Light/cargo-maintained/HEAD/docs/output/light/top-down-whole.svg"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JonathanWoollett-Light/cargo-maintained/HEAD/docs/output/dark/top-down-whole.svg"><img alt="The whole of cargo-maintained --top-down on this crate: one tree diagram, cargo-maintained at the top, with the requirements that hold a dependency back in red and the rest skipped" src="https://raw.githubusercontent.com/JonathanWoollett-Light/cargo-maintained/HEAD/docs/output/light/top-down-whole.svg"></picture></a>
+
+These images are drawn from the output by [`scripts/readme_output.py`](scripts/readme_output.py).
 
 `--simple` prints only the crates with a requirement that holds a dependency back, separated by spaces on one line, and nothing else: no progress bar, so it seems to hang until it's done, and nothing at all when every dependency is up to date. It's made for scripts, e.g. `for crate in $(cargo-maintained --simple); do …; done`. `--json` prints the whole report as JSON: for each requirement that holds a dependency back, the version it allows, how many releases that is behind the latest and how many days older it is, and their totals.
 
