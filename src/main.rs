@@ -2,6 +2,7 @@
 #![warn(clippy::pedantic)]
 
 mod index;
+mod tree;
 
 use cargo_metadata::{CargoOpt, MetadataCommand};
 use clap::Parser;
@@ -17,6 +18,7 @@ use std::process::ExitCode;
 const SECONDS_PER_DAY: i64 = 24 * 60 * 60;
 
 #[derive(Parser, Debug)]
+#[allow(clippy::struct_excessive_bools)]
 struct Args {
     /// Whether to include pre-release versions in the check.
     #[arg(long, default_value = "false")]
@@ -24,9 +26,31 @@ struct Args {
     /// Whether to hide the progress bar.
     #[arg(long, default_value = "false")]
     hidden: bool,
-    /// Print the report as JSON.
-    #[arg(long, default_value = "false")]
+    /// Print the report as JSON, rather than the dependency graph.
+    #[arg(long, default_value = "false", conflicts_with = "simple")]
     json: bool,
+    /// Print only the crates with a requirement that holds a dependency
+    /// back, separated by spaces, rather than the dependency graph, and no
+    /// progress bar.
+    #[arg(long, default_value = "false")]
+    simple: bool,
+    /// Print the dependency graph as a graph per direct dependency, linking
+    /// to each other where they share dependencies, rather than one graph
+    /// per crate, and split those until they fit --line-length.
+    #[arg(long, default_value = "false", conflicts_with_all = ["json", "simple"])]
+    split: bool,
+    /// Draw the dependency graph top down, as a tree diagram, with each
+    /// package drawn once and links to it elsewhere.
+    #[arg(long, default_value = "false", conflicts_with_all = ["json", "simple"])]
+    top_down: bool,
+    /// Draw every dependency in the dependency graph, not only the ones on
+    /// the way to a requirement that holds a dependency back.
+    #[arg(long, default_value = "false", conflicts_with_all = ["json", "simple"])]
+    full: bool,
+    /// The widest the dependency graph should be: --split splits it until
+    /// each graph fits.
+    #[arg(long, value_name = "COLUMNS", default_value_t = 120, conflicts_with_all = ["json", "simple"])]
+    line_length: usize,
     /// Path to the Cargo.toml of the crate or workspace to check.
     #[arg(long, value_name = "PATH")]
     manifest_path: Option<PathBuf>,
@@ -159,13 +183,14 @@ fn fetch(
 }
 
 /// The requirements of the latest version of each crates.io package in
-/// `packages` that don't allow their dependency's latest version.
+/// `packages` that don't allow their dependency's latest version, and what
+/// the index says about each crate it looked up.
 fn find_outdated(
     index: &Index,
     packages: &[cargo_metadata::Package],
     prerelease: bool,
     pb: &ProgressBar,
-) -> Vec<Outdated> {
+) -> (Vec<Outdated>, HashMap<String, Option<CrateVersions>>) {
     let names = packages
         .iter()
         .filter(|p| {
@@ -236,7 +261,7 @@ fn find_outdated(
             );
         }
     }
-    outdated.into_values().collect()
+    (outdated.into_values().collect(), crates)
 }
 
 impl Report {
@@ -255,33 +280,13 @@ impl Report {
         }
     }
 
-    fn print_text(&self) {
-        let packages = self.packages;
-        if self.outdated.is_empty() {
-            println!("All of the {packages} dependencies are up to date.");
-            return;
-        }
-        println!("Some of the {packages} dependencies are not up to date.");
-        println!(
-            "There are {} offending crates.",
-            self.offending_crates.len()
-        );
-        println!("The offending crates are {:?}", self.offending_crates);
-        println!(
-            "They hold back {} crates, by {} versions and {} days in total:",
-            self.outdated_crates, self.versions_behind, self.days_behind
-        );
-        for o in &self.outdated {
-            println!(
-                "  {} requires {} {} ({}), {} versions and {} days behind {}",
-                o.dependent,
-                o.dependency,
-                o.requirement,
-                o.current.as_deref().unwrap_or("no published version"),
-                o.versions_behind,
-                o.days_behind,
-                o.latest
-            );
+    /// The crates with a requirement that holds a dependency back,
+    /// separated by spaces, and nothing else: nothing at all when there are
+    /// none.
+    fn print_simple(&self) {
+        if !self.offending_crates.is_empty() {
+            let offending = self.offending_crates.iter().map(String::as_str);
+            println!("{}", offending.collect::<Vec<_>>().join(" "));
         }
     }
 }
@@ -292,6 +297,11 @@ fn main() -> ExitCode {
         prerelease,
         hidden,
         json,
+        simple,
+        split,
+        top_down,
+        full,
+        line_length,
         manifest_path,
     } = Args::parse();
 
@@ -311,7 +321,7 @@ fn main() -> ExitCode {
         "{bar} {pos}/{len} [{elapsed_precise} / {eta_precise}] {per_sec}",
     )
     .unwrap();
-    let pb = if hidden {
+    let pb = if hidden || simple {
         ProgressBar::hidden()
     } else {
         ProgressBar::new(0)
@@ -319,14 +329,16 @@ fn main() -> ExitCode {
     .with_style(style);
 
     let packages = metadata.packages.len();
-    let outdated = find_outdated(&index, &metadata.packages, prerelease, &pb);
+    let (outdated, crates) = find_outdated(&index, &metadata.packages, prerelease, &pb);
     pb.finish();
     let report = Report::new(packages, outdated);
 
     if json {
         println!("{}", serde_json::to_string_pretty(&report).unwrap());
+    } else if simple {
+        report.print_simple();
     } else {
-        report.print_text();
+        tree::Graph::new(&metadata, &crates, full, split).print(top_down, line_length);
     }
 
     if report.outdated.is_empty() {

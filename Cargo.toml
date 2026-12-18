@@ -42,3 +42,8 @@ indicatif = "0.18.0"
 reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "native-tls", "http2", "system-proxy"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
+# Colours for the dependency graph. clap already uses them: they leave colours out when
+# stdout isn't a terminal or NO_COLOR is set, and turn them on in Windows
+# consoles.
+anstream = "1.0.1"
+anstyle = "1.0.15"
