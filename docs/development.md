@@ -34,6 +34,13 @@ python3 scripts/shame.py --top 100   # --resume skips crates already in site/dat
 python3 -m http.server -d site       # then open http://localhost:8000
 ```
 
+The README's hero image (`docs/hero/light.png` and `docs/hero/dark.png`) shows the site's headline figures and the crates furthest behind. It isn't redrawn by the workflow: to bring it up to date with the site, redraw it from the published results (it needs matplotlib) and update the figures in its alt text in the README:
+
+```bash
+curl -so site/data.json https://jonathanwoollett-light.github.io/cargo-maintained/data.json
+python3 scripts/hero.py
+```
+
 ## Releasing
 
 Releases are automatic. Each push to master that passes CI runs `.github/workflows/release-plz.yml` on the commit CI checked, so nothing is published from a commit CI failed. If a file of the published crate has changed since the last release (`exclude` in `Cargo.toml` leaves out `docs/`, `scripts/`, `site/`, `.github/` and `rust-toolchain.toml`) in a commit that isn't `docs`, `ci`, `test` or `style` (`release_commits` in `release-plz.toml`), release-plz opens or updates a release pull request, which bumps the version and adds the new commits to `CHANGELOG.md`, and turns on its auto-merge. When the pull request's checks pass, GitHub merges it, and the workflow publishes the release to crates.io (by trusted publishing), tags it and creates a GitHub release. To hold a release back, turn off auto-merge on its pull request.

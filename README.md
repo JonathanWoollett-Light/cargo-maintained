@@ -5,6 +5,8 @@
 [![Crates.io Size](https://img.shields.io/crates/size/cargo-maintained)](https://crates.io/crates/cargo-maintained)
 [![Website](https://img.shields.io/website?url=https%3A%2F%2Fjonathanwoollett-light.github.io%2Fcargo-maintained%2F)](https://jonathanwoollett-light.github.io/cargo-maintained/)
 
+<a href="https://jonathanwoollett-light.github.io/cargo-maintained/"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JonathanWoollett-Light/cargo-maintained/HEAD/docs/hero/dark.png"><img alt="50 of the top 100 crates on crates.io have outdated dependencies: 1,620 versions and 396 years behind in total" src="https://raw.githubusercontent.com/JonathanWoollett-Light/cargo-maintained/HEAD/docs/hero/light.png"></picture></a>
+
 A tool to check crates are up to date.
 
 More specifically, it checks that all crates in the dependency tree use the latest versions of all their dependencies.
