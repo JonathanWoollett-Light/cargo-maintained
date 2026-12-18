@@ -7,15 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.3.1](https://github.com/JonathanWoollett-Light/cargo-maintained/compare/v0.3.0...v0.3.1) - 2026-12-17
+## [0.4.0](https://github.com/JonathanWoollett-Light/cargo-maintained/compare/v0.3.0...v0.4.0) - 2026-12-18
 
 ### Added
 
+- [**breaking**] print the dependency graph by default
 - publish the list of shame
 - report how far behind each requirement is, add --json and --manifest-path
 
 ### Other
 
+- publish from ci.yml's release environment after every check passes
+- allow the README's image HTML in markdownlint
+- show the output in colour in the README
+- add a hero image of the list of shame
 - shields
 - read crates from the sparse index instead of the crates.io API
 - fix typos in the README
